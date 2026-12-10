@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pandora-gemma4-e2b"
+version = "1.0.0"
+description = "Pandora on-device NPU SDK for Gemma4-E2B-2B"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pandora-runtime>=1.2.0,<2",
+]
+
+[tool.setuptools]
+package-dir = {"" = "python"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["python"]
