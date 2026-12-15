@@ -25,9 +25,11 @@ with LanguageModel.from_pretrained("models") as model:
 | `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1, async_init=False)` | `LanguageModel` | Load a model folder |
 | `capabilities` | property | `dict[str, Any]` | Read-only model capabilities and defaults |
 | `max_concurrency` | property | `int` | Configured maximum concurrent requests |
-| `count_tokens` | `(messages, *, thinking=False, return_audio=False, past_key_values=None, max_new_tokens=None, video_options=None)` | `TokenCount` | Measure prompt tokens and context fit |
-| `generate` | `(messages, *, max_new_tokens=None, do_sample=None, temperature=None, top_p=None, top_k=None, repetition_penalty=None, presence_penalty=None, frequency_penalty=None, seed=None, thinking=False, return_audio=False, past_key_values=None, video_options=None)` | `GenerationResult` | Run blocking text generation |
-| `generate_stream` | `(messages, *, ...)` | context manager of `GenerationUpdate` | Stream incremental text and thinking deltas |
+| `inspect_video` | `(path)` | `dict[str, Any]` | Probe local video metadata without pixel decoding |
+| `preprocess_video` | `(path, *, video_options=None, include_frames=False)` | `VideoPreprocessResult` | Plan and decode video frames without running ViT or LM |
+| `count_tokens` | `(messages, *, thinking=False, return_audio=False, video_options=None, past_key_values=None, max_new_tokens=None, tools=None, tool_choice=None, parallel_tool_calls=True)` | `TokenCount` | Measure prompt tokens (including tools) and context fit |
+| `generate` | `(messages, *, max_new_tokens=None, do_sample=None, temperature=None, top_p=None, top_k=None, repetition_penalty=None, presence_penalty=None, frequency_penalty=None, seed=None, thinking=False, return_audio=False, video_options=None, past_key_values=None, tools=None, tool_choice=None, parallel_tool_calls=True, response_format=None)` | `GenerationResult` | Run blocking text, tool-calling, or structured generation |
+| `generate_stream` | `(messages, *, ...)` | context manager of `GenerationUpdate` | Stream incremental text, thinking, and tool-call deltas |
 | `close` | `()` | `None` | Release the model; safe to call twice |
 | `DynamicCache` | `()` | `DynamicCache` | Cross-turn KV cache (`query`, `reset`, `save`, `load`, `rebuild`, `close`) |
 
@@ -39,7 +41,7 @@ See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
 
 | Parameter | Type | Default | Range / unit | Meaning |
 | --- | --- | --- | --- | --- |
-| `messages` | `Sequence[Mapping]` | required | non-empty list | Chat messages (`system`, `user`, `assistant`) |
+| `messages` | `Sequence[Mapping]` | required | non-empty list | Chat messages (`system`, `user`, `assistant`, `tool`) |
 | `max_new_tokens` | `int \| None` | `None` | `>= 1` or `None` | Output token cap; `None` runs up to context window |
 | `do_sample` | `bool \| None` | `False` | bool | `False` uses greedy decoding; `True` enables sampling |
 | `temperature` | `float \| None` | `1.0` | `> 0` | Sampling temperature; requires `do_sample=True` |
@@ -53,10 +55,17 @@ See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
 | `return_audio` | `bool` | `False` | `False` only | Audio output is unsupported; `True` raises `UnsupportedFeatureError` |
 | `past_key_values` | `DynamicCache \| None` | `None` | `DynamicCache` | Reuse KV cache across turns |
 | `video_options` | `Mapping \| None` | `None` | dict | Optional video sampling options (see [Video input and `video_options`](#video-input-and-video_options)) |
+| `tools` | `Sequence[Mapping] \| None` | `None` | OpenAI function tool list | Function tool definitions (`{"type": "function", "function": {"name", "description", "parameters"}}`) |
+| `tool_choice` | `str \| Mapping \| None` | `None` (`"auto"` when `tools` is set) | `"auto"`, `"none"`, `"required"`, or `{"type": "function", "function": {"name": "..."}}` | Controls whether and which tool the model invokes |
+| `parallel_tool_calls` | `bool` | `True` | bool | Allow multiple tool calls in one assistant turn |
+| `response_format` | `Mapping \| None` | `None` | `text`, `json_object`, or `json_schema` | Grammar-constrained output format (`{"type": "json_schema", "json_schema": {"name": "...", "schema": {...}}}`) |
 
-Recommended sampling presets:
-- Non-thinking (`thinking=False`): `do_sample=True, temperature=1.0, top_p=0.95, top_k=64`
-- Thinking (`thinking=True`): `thinking=True, do_sample=True, temperature=1.0, top_p=0.95, top_k=64`
+Omitting sampling parameters uses greedy decoding (`do_sample=False`) with unlimited output length (`max_new_tokens=None`). Official recommended sampling parameters recorded in `models.json` (`recommended_generation`, sourced from `google/gemma-4-E2B-it` `README.md` and `generation_config.json`):
+
+| Mode | `do_sample` | `temperature` | `top_p` | `top_k` |
+| --- | --- | --- | --- | --- |
+| Default (Non-thinking / Multimodal) | `True` | `1.0` | `0.95` | `64` |
+| Thinking (`thinking=True`) | `True` | `1.0` | `0.95` | `64` |
 
 Default system prompt is `"You are a helpful assistant."` (`capabilities["default_system_prompt"]`). Pass `{"role": "system", "content": "..."}` as the first message to customize, or `content=""` for an empty system prompt.
 
@@ -89,6 +98,21 @@ Passing unsupported or cross-mode keys (such as `target_canvases`, `group_size`,
 
 When video input is used, `result.statistics` includes `video_preprocess_ms` (native probe + decode + scale + normalize time in milliseconds) alongside `vision_ms`.
 
+### Tool calling and structured output
+
+Models declare the following capabilities in `model.capabilities`:
+- `tools`: `True`
+- `parallel_tool_calls`: `True`
+- `tool_format`: `"gemma4"`
+- `response_format`: `["text", "json_object", "json_schema"]`
+
+Tool-calling conventions:
+- Pass OpenAI-style function definitions via `tools=[{"type": "function", "function": {"name": ..., "description": ..., "parameters": {...}}}]`.
+- When the model invokes tools, `result.finish_reason` is `"tool_calls"` and `result.tool_calls` contains flat dicts `[{"id": str, "name": str, "arguments": str}]`. During streaming, `update.tool_call_deltas` yields incremental deltas `[{"index", "id", "name", "arguments"}]`.
+- Return tool results in the follow-up turn using `{"role": "tool", "tool_call_id": ..., "name": ..., "content": ...}`. Stateless calls may pass prior `assistant` messages with `tool_calls` (either flat `{"id", "name", "arguments"}` or OpenAI nested `{"id", "type": "function", "function": {"name", "arguments"}}`).
+- `DynamicCache` commits KV state on `finish_reason == "tool_calls"`, so passing the `role="tool"` message(s) on the next turn reuses cached prefix tokens (`cached_tokens > 0`).
+- `count_tokens()` accounts for `tools` prompt overhead. When `tools` and `response_format` are omitted, grammar constraints are inactive with zero overhead.
+
 ## Results and cleanup
 
 ### `GenerationResult`
@@ -98,8 +122,9 @@ When video input is used, `result.statistics` includes `video_preprocess_ms` (na
 | `text` | `str` | Final assistant reply text |
 | `thinking` | `str` | Reasoning text when `thinking=True`, else `""` |
 | `audio` | `None` | Always `None` (audio output is not supported) |
-| `finish_reason` | `str` | `"stop"`, `"length"`, or `"cancelled"` |
+| `finish_reason` | `str` | `"stop"`, `"length"`, `"tool_calls"`, or `"cancelled"` |
 | `statistics` | `dict[str, Any]` | Token counts and timing metrics |
+| `tool_calls` | `list[dict[str, Any]]` | Parsed tool calls (`[{"id", "name", "arguments"}]`), empty list if none |
 
 ### `GenerationUpdate`
 
@@ -111,6 +136,7 @@ When video input is used, `result.statistics` includes `video_preprocess_ms` (na
 | `text` | `str` | Cumulative reply text so far |
 | `thinking` | `str` | Cumulative reasoning text so far |
 | `finish_reason` | `str \| None` | `None` while streaming; final reason on last update |
+| `tool_call_deltas` | `list[dict[str, Any]]` | Incremental tool-call deltas (`[{"index", "id", "name", "arguments"}]`) |
 
 ### `TokenCount`
 

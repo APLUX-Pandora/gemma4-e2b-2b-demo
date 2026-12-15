@@ -32,6 +32,9 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 | `pandora_gemma4_e2b_version` | Return library version string | `const char*` |
 | `pandora_gemma4_e2b_last_error` | Return thread-local last error message | `const char*` |
 | `pandora_gemma4_e2b_free_string` | Free a JSON string allocated by the library | `void` |
+| `pandora_gemma4_e2b_free_bytes` | Free a byte buffer allocated by `preprocess_video_json` | `void` |
+| `pandora_gemma4_e2b_inspect_video_json` | Probe video container metadata without pixel decoding | status code |
+| `pandora_gemma4_e2b_preprocess_video_json` | Plan and decode video frames without running ViT or LM | status code |
 | `pandora_gemma4_e2b_model_open` | Open a model directory with optional Runtime and concurrency limit | status code |
 | `pandora_gemma4_e2b_model_open_json` | Open a model directory with JSON options (`max_concurrency`, `async_init`) | status code |
 | `pandora_gemma4_e2b_model_close` | Close and release a model handle | status code |
@@ -56,6 +59,18 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 - `pandora_gemma4_e2b_preprocess_video_json(model, request_json, &out_json, &out_frames_rgb, &out_frames_bytes)`: runs probe, frame planning, and accelerated decode/resize without ViT or LM. `request_json` accepts `{"path": "...", "video_options": {...}, "include_frames": false}`. When `include_frames` is `true`, frees `*out_frames_rgb` with `pandora_gemma4_e2b_free_bytes`.
 - `pandora_gemma4_e2b_free_bytes(buf)`: frees byte buffers returned by `pandora_gemma4_e2b_preprocess_video_json`.
 - `pandora_gemma4_e2b_model_count_tokens_json`, `pandora_gemma4_e2b_generate_json`, and `pandora_gemma4_e2b_stream_start_json` accept `"type": "video"` content items (`{"type": "video", "video": "<path>", "video_options": {...}}`) and top-level `"video_options"` (`sampling`, `fps`, `max_frames`, `min_frames`, `start_s`, `end_s`). Cross-mode keys return `PANDORA_GEMMA4_E2B_ERR_UNSUPPORTED`; invalid types or ranges return `PANDORA_GEMMA4_E2B_ERR_INVALID_ARGUMENT`. Generation statistics include `video_preprocess_ms` when video input is processed.
+
+### Tool calling and structured output
+
+- `pandora_gemma4_e2b_model_capabilities_json` reports `"tools": true`, `"parallel_tool_calls": true`, `"tool_format": "gemma4"`, and `"response_format": ["text", "json_object", "json_schema"]`.
+- `request_json` passed to `pandora_gemma4_e2b_generate_json`, `pandora_gemma4_e2b_stream_start_json`, and `pandora_gemma4_e2b_model_count_tokens_json` supports:
+  - `tools`: array of OpenAI function tool definitions (`{"type": "function", "function": {"name", "description", "parameters"}}`).
+  - `tool_choice`: `"auto"`, `"none"`, `"required"`, or `{"type": "function", "function": {"name": "..."}}`.
+  - `parallel_tool_calls`: boolean (default `true`).
+  - `response_format`: `{"type": "text"}`, `{"type": "json_object"}`, or `{"type": "json_schema", "json_schema": {"name": "...", "schema": {...}}}`.
+- `messages` supports `"role": "tool"` (`tool_call_id`, `name`, `content`) and `assistant.tool_calls` (both flat `{"id", "name", "arguments"}` and OpenAI nested `{"id", "type": "function", "function": {"name", "arguments"}}` shapes).
+- `pandora_gemma4_e2b_generate_json` and the final event of `pandora_gemma4_e2b_stream_next_json` return `"tool_calls"` (`[{"id", "name", "arguments"}]`) and `"finish_reason": "tool_calls"` when tools are called. Intermediate stream events from `pandora_gemma4_e2b_stream_next_json` include `"tool_call_deltas"` (`[{"index", "id", "name", "arguments"}]`).
+- `pandora_gemma4_e2b_cache_t` commits KV state on `"finish_reason": "tool_calls"` so subsequent `"role": "tool"` turns reuse cached prefix tokens. Invalid schemas or conflicting options return `PANDORA_GEMMA4_E2B_ERR_INVALID_ARGUMENT`.
 
 ## Error codes
 

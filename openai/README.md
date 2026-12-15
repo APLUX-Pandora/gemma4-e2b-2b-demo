@@ -1,6 +1,6 @@
 # OpenAI API
 
-Chat with Gemma4-E2B-2B from any OpenAI client with streaming, thinking mode, persistent multi-turn conversations, single-instance concurrency, and explicit KV context reset.
+Chat with Gemma4-E2B-2B from any OpenAI client with streaming, thinking mode, native tool calling, structured output (`json_schema`), persistent multi-turn conversations, single-instance concurrency, and explicit KV context reset.
 The same server also shows the Web page.
 
 ## Quick start
@@ -31,7 +31,7 @@ python openai/examples/python/01_text_chat.py
 Sample output:
 
 ```text
-On-device NPU (Neural Processing Unit) inference improves privacy by processing data locally without sending it to the cloud, thus protecting sensitive information from being exposed. It also reduces latency by offloading computationally intensive tasks directly on the device, enabling faster real-time processing.
+On-device NPU inference improves privacy by keeping sensitive data localized, preventing it from being transmitted to external servers. This local processing significantly reduces latency because the computation occurs directly on the device rather than requiring network communication.
 ```
 
 ## Examples
@@ -47,13 +47,33 @@ Run them the same way as `01_text_chat.py`.
 | [python/04_video_chat.py](examples/python/04_video_chat.py) | Video understanding (`video_url`) and `[start_s, end_s]` slicing (`input_video` + `video_options` + `timings`) |
 | [python/05_multi_turn.py](examples/python/05_multi_turn.py) | Multi-turn `previous_response_id`, persistent `conversation`, `/context` inspection, and `/reset` |
 | [python/06_concurrency.py](examples/python/06_concurrency.py) | Concurrent multi-client text and video conversations (start server with `--max-concurrency 2`) |
+| [python/07_tool_calling.py](examples/python/07_tool_calling.py) | Native tool calling (two-turn loop) and grammar-constrained `json_schema` structured output |
 | [curl/text_chat.sh](examples/curl/text_chat.sh) | Text with curl |
 
-Recommended sampling parameters:
+### Tool calling and structured output
+
+Sample output from `python openai/examples/python/07_tool_calling.py`:
+
+```text
+[Turn 1] finish_reason=tool_calls tool_calls=[ChatCompletionMessageFunctionToolCall(id='call_90a1b2c30001', function=Function(arguments='{"city":"Tokyo","unit":"celsius"}', name='get_weather'), type='function')]
+[Turn 2] finish_reason=stop
+[Turn 2] answer: The current weather in Tokyo is sunny with a temperature of 22 degrees Celsius.
+
+[Structured Output] finish_reason=stop
+{
+  "city": "Tokyo",
+  "country": "Japan",
+  "population_millions": 13.9
+}
+```
+
+### Sampling defaults and recommended parameters
+
+Omitting sampling parameters defaults to greedy decoding (`temperature=0` equivalent) with unlimited output length (up to EOS or remaining context). Official recommended sampling parameters recorded in `models.json` (`recommended_generation`, sourced from `google/gemma-4-E2B-it` `README.md` and `generation_config.json`):
 
 | Mode | `temperature` | `top_p` | `top_k` |
 | --- | --- | --- | --- |
-| Non-thinking | `1.0` | `0.95` | `64` |
+| Non-thinking / Multimodal | `1.0` | `0.95` | `64` |
 | Thinking (`reasoning_effort: "medium"`) | `1.0` | `0.95` | `64` |
 
 ## Save and load a conversation
@@ -98,7 +118,8 @@ python openai/examples/python/01_text_chat.py
 
 ## Limits
 
-- Context window: 8192 tokens (text, image, local video, and up to 30 s audio input; speech output and tool calling are not supported).
+- Context window: 8192 tokens (text, image, local video, and up to 30 s audio input; native tool calling and structured output are supported; speech output is not supported).
+- Supported tool calling and structured output fields on `/v1/chat/completions` and `/v1/responses`: `tools` (function tools), `tool_choice` (`"auto"`, `"none"`, `"required"`, or a specific function), `parallel_tool_calls`, and `response_format` (`/v1/chat/completions`) / `text.format` (`/v1/responses`) (`text`, `json_object`, `json_schema`).
 - Supported `video_options` keys (`mode="frames"`): `sampling` (`"fps"` / `"uniform"` / `"keyframes"`, default `"fps"`), `fps` (`0.1..10.0`, default `1.0`), `max_frames` (`1..32`, default `16`), `min_frames` (`1..32`, default `2`), `start_s` (`>= 0`), `end_s` (`> start_s`). Cross-mode or unsupported keys return HTTP `400` (`unsupported_parameter`). When `timings: true` is passed, `timings.video_preprocess_ms` reports native video decode/preprocessing latency.
 - Default concurrency is 1 (`--max-concurrency N` enables K-way concurrent streaming); up to 16 queued requests wait in order for 300 s.
 

@@ -5,7 +5,7 @@
   <a href="https://github.com/APLUX-Pandora/gemma4-e2b-2b-demo"><img src="https://img.shields.io/badge/GitHub-GEMMA4--E2B--2B-000000?style=for-the-badge&amp;logo=github&amp;logoColor=white&amp;labelColor=555555" alt="GitHub: Gemma4-E2B-2B"></a>
 </p>
 
-Run Gemma4-E2B-2B on Qualcomm on-device NPU with text, image, local video, and audio understanding, streaming, thinking mode, multi-turn KV cache, single-instance concurrency, and an OpenAI-compatible HTTP API and Web UI.
+Run Gemma4-E2B-2B on Qualcomm on-device NPU with text, image, local video, and audio understanding, streaming, thinking mode, native tool calling, structured output, multi-turn KV cache, single-instance concurrency, and an OpenAI-compatible HTTP API and Web UI.
 
 Based on [google/gemma-4-E2B-it](https://huggingface.co/google/gemma-4-E2B-it).
 
@@ -87,12 +87,11 @@ with LanguageModel.from_pretrained("models") as model:
     print(result.text, result.finish_reason)
 ```
 
-SDK defaults are greedy (`do_sample=False`) with unlimited output length (`max_new_tokens=None`). Recommended sampling parameters for Gemma4-E2B-2B:
+Omitting sampling parameters defaults to greedy decoding. Recommended sampling profiles (from `models.json`):
 
 | Mode | `do_sample` | `temperature` | `top_p` | `top_k` |
 | --- | --- | --- | --- | --- |
-| Non-thinking (`thinking=False`) | `True` | `1.0` | `0.95` | `64` |
-| Thinking (`thinking=True`) | `True` | `1.0` | `0.95` | `64` |
+| Non-thinking / Thinking / Multimodal | `True` | `1.0` | `0.95` | `64` |
 
 More in the [Python API](sdk/PYTHON_API.md) and [examples](examples/README.md).
 
@@ -126,7 +125,7 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
-More in the [OpenAI API guide](openai/README.md): thinking mode, single-instance concurrency (`--max-concurrency`), KV context reset, streaming, multi-turn conversations, curl, and calls from other machines.
+More in the [OpenAI API guide](openai/README.md): tool calling, structured output (`json_schema`), thinking mode, single-instance concurrency (`--max-concurrency`), KV context reset, streaming, multi-turn conversations, curl, and calls from other machines.
 
 ## Documentation
 
