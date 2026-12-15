@@ -10,7 +10,7 @@ On the device, from the Demo root, after [Install](../README.md#1-install) and [
 ```bash
 sh openai/start.sh            # API + Web page (default)
 sh openai/start.sh --no-web      # API only
-sh openai/start.sh --async-init  # Enable optional async model initialization (default: off)
+sh openai/start.sh --no-async-init  # Disable async model initialization (default: on)
 ```
 
 Leave it running. In a second terminal on the device, enter the Demo root, activate the environment and call it with curl:

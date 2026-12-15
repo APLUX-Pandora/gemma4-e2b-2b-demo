@@ -22,7 +22,7 @@ with LanguageModel.from_pretrained("models") as model:
 
 | Name | Signature | Returns | Purpose |
 | --- | --- | --- | --- |
-| `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1, async_init=False)` | `LanguageModel` | Load a model folder |
+| `LanguageModel.from_pretrained` | `(model_dir, *, runtime=None, max_concurrency=1, async_init=True)` | `LanguageModel` | Load a model folder |
 | `capabilities` | property | `dict[str, Any]` | Read-only model capabilities and defaults |
 | `max_concurrency` | property | `int` | Configured maximum concurrent requests |
 | `inspect_video` | `(path)` | `dict[str, Any]` | Probe local video metadata without pixel decoding |
@@ -193,6 +193,6 @@ with LanguageModel.from_pretrained("models") as model:
 
 - **Cross-turn KV cache and context control**: inspect `cache.query()` (`system_tokens`, `turn_tokens`, `remaining_tokens`), save/load snapshots with `cache.save(path)` / `DynamicCache.load(path, model)`, or clear KV immediately with `cache.reset()` and re-seed trimmed history on the next turn.
 - **Single-instance concurrency**: open with `max_concurrency > 1` to serve concurrent requests using isolated `DynamicCache` instances.
-- **Asynchronous initialization (`async_init`)**: `LanguageModel.from_pretrained(..., async_init=False)` accepts an optional boolean `async_init`. Setting `async_init=True` enables asynchronous context initialization in memory to speed up multi-shard model startup (single-shard or unsupported platforms automatically fall back to synchronous loading). Passing a non-boolean raises `InputError`. The active setting is reported in `model.capabilities["async_init"]`.
+- **Asynchronous initialization (`async_init`)**: `LanguageModel.from_pretrained(..., async_init=True)` enables asynchronous context initialization in memory by default to speed up multi-shard model startup (single-shard or unsupported platforms automatically fall back to synchronous loading). Pass `async_init=False` to force synchronous initialization. Passing a non-boolean raises `InputError`. The active setting is reported in `model.capabilities["async_init"]`.
 - **Hardware settings**: see [Runtime](RUNTIME_API.md) for CPU affinity, QNN performance mode, priority, and NPU device selection.
 - **Runnable scripts**: see the [examples](../examples/README.md).

@@ -1,6 +1,6 @@
 """Streaming text chat over the OpenAI-compatible HTTP API with optional --thinking.
 
-Note: Start the server with `sh openai/start.sh --async-init` to enable asynchronous model loading.
+Note: Asynchronous model loading is enabled by default; pass `--no-async-init` to `sh openai/start.sh` to disable it.
 """
 
 from __future__ import annotations

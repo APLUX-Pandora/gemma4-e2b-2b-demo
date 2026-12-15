@@ -1,4 +1,4 @@
-"""Streaming text chat with optional --thinking and --async-init flags."""
+"""Streaming text chat with optional --thinking and --no-async-init flags."""
 
 from __future__ import annotations
 
@@ -16,9 +16,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Text chat example for Gemma4-E2B-2B.")
     parser.add_argument("--thinking", action="store_true", help="Enable reasoning mode (thinking=True).")
     parser.add_argument(
-        "--async-init",
-        action="store_true",
-        help="Enable optional asynchronous model initialization (async_init=True).",
+        "--no-async-init",
+        dest="async_init",
+        action="store_false",
+        default=True,
+        help="Disable asynchronous model initialization (async_init=False; default: True).",
     )
     parser.add_argument("--prompt", default=None, help="Override the default prompt.")
     return parser.parse_args()
@@ -29,11 +31,10 @@ def main() -> None:
     prompt = args.prompt or (THINKING_PROMPT if args.thinking else DEFAULT_PROMPT)
 
     t0 = time.perf_counter()
-    # Set async_init=True to parallelize multi-shard initialization (default: False).
+    # Asynchronous multi-shard initialization is enabled by default (pass --no-async-init to disable).
     with LanguageModel.from_pretrained(MODEL_DIR, async_init=args.async_init) as model:
-        if args.async_init:
-            load_s = time.perf_counter() - t0
-            print(f"Loaded in {load_s:.2f} s (async_init={model.capabilities.get('async_init')})")
+        load_s = time.perf_counter() - t0
+        print(f"Loaded in {load_s:.2f} s (async_init={model.capabilities.get('async_init')})")
 
         messages = [{"role": "user", "content": prompt}]
         if args.thinking:

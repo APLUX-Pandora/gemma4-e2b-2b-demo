@@ -4,7 +4,7 @@
 
 | Example | What it shows |
 | --- | --- |
-| [python/01_text_chat.py](python/01_text_chat.py) | Streaming text chat with optional `--thinking` reasoning mode and `--async-init` initialization |
+| [python/01_text_chat.py](python/01_text_chat.py) | Streaming text chat with optional `--thinking` reasoning mode and `--no-async-init` flag |
 | [python/02_image_chat.py](python/02_image_chat.py) | Single-image multimodal understanding using the 5-bucket Vision Encoder |
 | [python/03_audio_chat.py](python/03_audio_chat.py) | Audio understanding (up to 30 s WAV/FLAC/MP3) using the Audio Encoder |
 | [python/04_video_chat.py](python/04_video_chat.py) | Local video understanding, `inspect_video`, `preprocess_video`, `[start_s, end_s]` slicing, `count_tokens`, and `video_options` |
@@ -20,7 +20,7 @@ Complete [Install](../README.md#1-install) and [Get the model](../README.md#2-ge
 
 ### 01_text_chat.py
 
-Streaming text chat with recommended sampling parameters, optional `--thinking` reasoning mode, and optional `--async-init` model loading.
+Streaming text chat with recommended sampling parameters, optional `--thinking` reasoning mode, and asynchronous model loading enabled by default (`--no-async-init` to disable).
 
 ```bash
 python examples/python/01_text_chat.py
@@ -30,7 +30,7 @@ python examples/python/01_text_chat.py --thinking
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `--thinking` | off | Enable reasoning mode (`thinking=True`) and print thinking and answer sections separately |
-| `--async-init` | off | Enable optional asynchronous multi-shard model initialization (`async_init=True`) |
+| `--no-async-init` | off (`async_init=True`) | Disable asynchronous multi-shard model initialization (`async_init=False`) |
 | `--prompt` | built-in | Override the default user prompt |
 
 Output:
